@@ -1,0 +1,52 @@
+
+# ===============================
+# FRONTEND
+# ===============================
+
+frontend/node_modules/
+frontend/dist/
+frontend/.env
+frontend/.env.local
+frontend/.env.*.local
+
+# ===============================
+# BACKEND - SPRING BOOT
+# ===============================
+
+**/target/
+
+# Ignore application.properties in all services
+**/src/main/resources/application.properties
+
+# Ignore environment files
+.env
+.env.*
+
+# ===============================
+# JAVA / MAVEN
+# ===============================
+
+*.class
+*.jar
+*.war
+
+# ===============================
+# IDE FILES
+# ===============================
+
+.idea/
+.vscode/
+*.iml
+
+# ===============================
+# LOGS
+# ===============================
+
+*.log
+
+# ===============================
+# OS FILES
+# ===============================
+
+.DS_Store
+Thumbs.db

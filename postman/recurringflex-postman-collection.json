@@ -1,0 +1,358 @@
+{
+  "info": {
+    "name": "RecurringFlex SOA - PS009",
+    "description": "Complete test suite for the RecurringFlex Recurring Revenue & Subscription Lifecycle Management Engine. Run the requests top to bottom. The token, planId and subscriptionId are captured automatically into collection variables.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:8080" },
+    { "key": "token", "value": "" },
+    { "key": "userId", "value": "" },
+    { "key": "planId", "value": "" },
+    { "key": "subscriptionId", "value": "" },
+    { "key": "email", "value": "test@gmail.com" },
+    { "key": "password", "value": "1234" }
+  ],
+  "item": [
+    {
+      "name": "TEST 1 - Register User",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "url": { "raw": "{{baseUrl}}/api/users/register", "host": ["{{baseUrl}}"], "path": ["api", "users", "register"] },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Test User\",\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 201 Created or 409 already registered', function () {",
+              "    pm.expect([201, 409]).to.include(pm.response.code);",
+              "});",
+              "if (pm.response.code === 201) {",
+              "    const json = pm.response.json();",
+              "    pm.collectionVariables.set('userId', json.data.id);",
+              "    console.log('Registered userId = ' + json.data.id);",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "TEST 2 - Login (captures JWT)",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "url": { "raw": "{{baseUrl}}/api/users/login", "host": ["{{baseUrl}}"], "path": ["api", "users", "login"] },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 200 OK', function () { pm.response.to.have.status(200); });",
+              "const json = pm.response.json();",
+              "pm.test('JWT token returned', function () { pm.expect(json.token).to.be.a('string').and.not.empty; });",
+              "pm.collectionVariables.set('token', json.token);",
+              "pm.collectionVariables.set('userId', json.userId);",
+              "console.log('JWT = ' + json.token);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "TEST 3 - Get User WITHOUT JWT (expect 401)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": { "raw": "{{baseUrl}}/api/users/{{userId}}", "host": ["{{baseUrl}}"], "path": ["api", "users", "{{userId}}"] }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": ["pm.test('Status is 401 Unauthorized', function () { pm.response.to.have.status(401); });"]
+          }
+        }
+      ]
+    },
+    {
+      "name": "TEST 3b - Get User with INVALID JWT (expect 401)",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer this.is.not.a.valid.token" }],
+        "url": { "raw": "{{baseUrl}}/api/users/{{userId}}", "host": ["{{baseUrl}}"], "path": ["api", "users", "{{userId}}"] }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": ["pm.test('Status is 401 Unauthorized', function () { pm.response.to.have.status(401); });"]
+          }
+        }
+      ]
+    },
+    {
+      "name": "TEST 4 - Get User WITH JWT (expect 200)",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+        "url": { "raw": "{{baseUrl}}/api/users/{{userId}}", "host": ["{{baseUrl}}"], "path": ["api", "users", "{{userId}}"] }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 200 OK', function () { pm.response.to.have.status(200); });",
+              "pm.test('Password is never exposed', function () { pm.expect(pm.response.text()).to.not.include('password'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "TEST 5 - Create Subscription Plan",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{token}}" }
+        ],
+        "url": { "raw": "{{baseUrl}}/api/subscriptions/plans", "host": ["{{baseUrl}}"], "path": ["api", "subscriptions", "plans"] },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Premium\",\n  \"price\": 999,\n  \"durationInDays\": 30\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 201 Created or 409 already exists', function () {",
+              "    pm.expect([201, 409]).to.include(pm.response.code);",
+              "});",
+              "if (pm.response.code === 201) {",
+              "    pm.collectionVariables.set('planId', pm.response.json().id);",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "TEST 6 - View Subscription Plans",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+        "url": { "raw": "{{baseUrl}}/api/subscriptions/plans", "host": ["{{baseUrl}}"], "path": ["api", "subscriptions", "plans"] }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 200 OK', function () { pm.response.to.have.status(200); });",
+              "const plans = pm.response.json();",
+              "pm.test('At least one plan exists', function () { pm.expect(plans.length).to.be.above(0); });",
+              "const premium = plans.find(p => p.name === 'Premium') || plans[0];",
+              "pm.collectionVariables.set('planId', premium.id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "TEST 7 - Activate Subscription (calls PAYMENT-SERVICE)",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{token}}" }
+        ],
+        "url": { "raw": "{{baseUrl}}/api/subscriptions/activate", "host": ["{{baseUrl}}"], "path": ["api", "subscriptions", "activate"] },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"userId\": {{userId}},\n  \"planId\": {{planId}}\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 201 Created', function () { pm.response.to.have.status(201); });",
+              "const json = pm.response.json();",
+              "pm.test('Status is ACTIVE', function () { pm.expect(json.status).to.eql('ACTIVE'); });",
+              "pm.test('Payment service was called', function () { pm.expect(json.lastPaymentId).to.not.be.null; });",
+              "pm.collectionVariables.set('subscriptionId', json.id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "TEST 8 - View Subscription by id",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+        "url": { "raw": "{{baseUrl}}/api/subscriptions/{{subscriptionId}}", "host": ["{{baseUrl}}"], "path": ["api", "subscriptions", "{{subscriptionId}}"] }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 200 OK', function () { pm.response.to.have.status(200); });",
+              "pm.test('Subscription is ACTIVE', function () { pm.expect(pm.response.json().status).to.eql('ACTIVE'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "TEST 8b - View Subscriptions by userId",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+        "url": { "raw": "{{baseUrl}}/api/subscriptions/user/{{userId}}", "host": ["{{baseUrl}}"], "path": ["api", "subscriptions", "user", "{{userId}}"] }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": ["pm.test('Status is 200 OK', function () { pm.response.to.have.status(200); });"]
+          }
+        }
+      ]
+    },
+    {
+      "name": "TEST 8c - Payment record created (proof of service-to-service call)",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+        "url": { "raw": "{{baseUrl}}/api/payments/subscription/{{subscriptionId}}", "host": ["{{baseUrl}}"], "path": ["api", "payments", "subscription", "{{subscriptionId}}"] }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 200 OK', function () { pm.response.to.have.status(200); });",
+              "const payments = pm.response.json();",
+              "pm.test('A payment exists for this subscription', function () { pm.expect(payments.length).to.be.above(0); });",
+              "pm.test('Payment is AUTHORIZED', function () { pm.expect(payments[0].status).to.eql('AUTHORIZED'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "TEST 9 - Renew Subscription",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+        "url": { "raw": "{{baseUrl}}/api/subscriptions/{{subscriptionId}}/renew", "host": ["{{baseUrl}}"], "path": ["api", "subscriptions", "{{subscriptionId}}", "renew"] }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 200 OK', function () { pm.response.to.have.status(200); });",
+              "pm.test('Still ACTIVE after renewal', function () { pm.expect(pm.response.json().status).to.eql('ACTIVE'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "TEST 10 - Cancel Subscription",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+        "url": { "raw": "{{baseUrl}}/api/subscriptions/{{subscriptionId}}/cancel", "host": ["{{baseUrl}}"], "path": ["api", "subscriptions", "{{subscriptionId}}", "cancel"] }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 200 OK', function () { pm.response.to.have.status(200); });",
+              "pm.test('Status is CANCELLED', function () { pm.expect(pm.response.json().status).to.eql('CANCELLED'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "EXTRA - Mock payment directly (AUTHORIZED)",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{token}}" }
+        ],
+        "url": { "raw": "{{baseUrl}}/api/payments/authorize", "host": ["{{baseUrl}}"], "path": ["api", "payments", "authorize"] },
+        "body": { "mode": "raw", "raw": "{\n  \"subscriptionId\": 1,\n  \"amount\": 999\n}" }
+      }
+    },
+    {
+      "name": "EXTRA - Mock payment failure path (amount 0 -> FAILED)",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{token}}" }
+        ],
+        "url": { "raw": "{{baseUrl}}/api/payments/authorize", "host": ["{{baseUrl}}"], "path": ["api", "payments", "authorize"] },
+        "body": { "mode": "raw", "raw": "{\n  \"subscriptionId\": 1,\n  \"amount\": 0\n}" }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": ["pm.test('Payment FAILED as expected', function () { pm.expect(pm.response.json().status).to.eql('FAILED'); });"]
+          }
+        }
+      ]
+    },
+    {
+      "name": "EXTRA - Create FREE plan (price 0) for failure demo",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{token}}" }
+        ],
+        "url": { "raw": "{{baseUrl}}/api/subscriptions/plans", "host": ["{{baseUrl}}"], "path": ["api", "subscriptions", "plans"] },
+        "body": { "mode": "raw", "raw": "{\n  \"name\": \"BrokenPlan\",\n  \"price\": 0,\n  \"durationInDays\": 30\n}" }
+      }
+    }
+  ]
+}
